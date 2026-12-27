@@ -452,7 +452,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
         companion.getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         android.widget.FrameLayout panels = new android.widget.FrameLayout(companion.getContext());
         panels.addView(new CompanionView(companion.getContext()));
-        // the guide (Settings > Guide page): a web page the player chose, on this screen, swapped
+        // the guide (Settings > Second screen > Guide): a web page the player chose, on this screen, swapped
         // with the panels by Select+L1, the book or its own button (GuidePage)
         String guideUrl = getSharedPreferences("launcher", MODE_PRIVATE).getString("guide_url", "");
         if (!guideUrl.isEmpty()) {
@@ -472,18 +472,20 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
         }
     }
 
-    // ---- Pixel Guide on the bottom screen (as FF7Recomp): the book opens it there; the panels
+    // ---- The guide app (GuideApp) on the bottom screen: the book opens it there; the panels
     // step aside (a Presentation is drawn above activities) and a small back button over the
     // guide brings them back, the guide staying where it was left.
 
-    /** Pixel Guide is opening on the bottom screen: the panels step aside, and the game is put
-     *  back in front on the top screen so the pad keeps playing it while the guide stays in view. */
+    /** The guide app is opening on the bottom screen: the panels step aside, and the game is put
+     *  back in front on the top screen so the pad keeps playing it while the guide stays in view.
+     *  With one screen the guide has it until the player comes back to the game. */
     static void guideOpened() {
         GameActivity a = current;
         if (a == null) return;
         a.runOnUiThread(() -> {
             if (a.companion != null) a.companion.hide();
             a.showGuideTab(true);
+            if (a.companion == null && a.companionHost == null) return;
             a.ui.postDelayed(() -> {
                 // Android gives keys to the display that last started an activity: starting the
                 // game again on the top screen (singleTask: onNewIntent) makes it the focused one
@@ -502,20 +504,6 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
         Log.i(TAG, "back in front" + (intent.getBooleanExtra("refocus", false) ? " (guide open)" : ""));
-    }
-
-    /** Android's install confirmation for Pixel Guide is on the bottom screen: the panels step aside. */
-    static void panelsAside() {
-        GameActivity a = current;
-        if (a == null) return;
-        a.runOnUiThread(() -> { if (a.companion != null) a.companion.hide(); });
-    }
-
-    /** Pixel Guide's install ended: the panels come back. */
-    static void guideClosed() {
-        GameActivity a = current;
-        if (a == null) return;
-        a.runOnUiThread(() -> { a.showGuideTab(false); a.showPanels(); });
     }
 
     private android.app.Presentation guideTab;

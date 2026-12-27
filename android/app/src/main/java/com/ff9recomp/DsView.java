@@ -190,10 +190,6 @@ final class DsView {
         float bw = 142, bh = b == null ? 106 : bw * b.getHeight() / b.getWidth(), bx = mx - bw - 22;
         put(b, bx, y + mh - bh - 2 + (hot(CompanionView.H_BOOK, 0) ? 5 : 0), bw, bh);
         inked(PanelText.t("Guide"), bx + bw / 2, y + mh + 30, 34, CREAM, INK, Paint.Align.CENTER);
-        if (v.guideMissing()) {       // not installed: a touch offers it
-            plain(GuideInstaller.busy ? 0xFFE0B020 : 0xFF40B060);
-            c.drawCircle(bx + bw - 8, y + mh - 14, 13, fill);
-        }
         hit(bx - 12, 0, bw + 12, y + mh + 44, CompanionView.H_BOOK, 0);
     }
 

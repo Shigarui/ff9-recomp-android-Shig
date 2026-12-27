@@ -15,9 +15,9 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
 /**
- * The player's own guide (Settings > Guide page): a web page over the panels on the second screen.
+ * The player's own guide (Settings > Second screen > Guide): a web page over the panels on the second screen.
  * It opens where it was left, also after the game was closed (GitHub #116), and has two buttons:
- * the panels again at the bottom right, as Pixel Guide has there, and the page before at the
+ * the panels again at the bottom right, as a guide app has there, and the page before at the
  * bottom left, once there is one. A guide opened on a page it was left on has no pages before it:
  * there the button goes to the address set in the launcher.
  */
@@ -85,7 +85,7 @@ final class GuidePage extends FrameLayout {
         addView(v, lp);
     }
 
-    /** The arrow over Pixel Guide that brings the panels back, also used here. */
+    /** The arrow over a guide app that brings the panels back, also used here. */
     static View panelsButton(Context c, Runnable run) { return button(c, PANELS, "Back to the panels", run); }
 
     /** A small drawn button (no text, so it covers as little of the guide as it can): an arrow back

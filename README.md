@@ -82,9 +82,9 @@ and I would rather you know before you install it.
   The screen fades to shade while the game has taken control (cutscenes, talks) and lights up
   again when you have it back. Portraits, icons, the window style and the map are taken from your
   own game files when it opens.
-- The book at the bottom screen's top right opens [Pixel Guide](https://pixelguide.app) on the
-  bottom screen, with a back arrow to the panels. Without Pixel Guide, the book downloads it from
-  its GitHub releases, and Android asks you to confirm the install.
+- A guide on the bottom screen: pick a web page or any app you have (a browser, a PDF reader, a guide
+  app) under Settings > Second screen > Guide, and a book on the bottom screen opens it, with a back
+  arrow to the panels.
 - The same panels on one screen: beside the game (**Side by side**), under it (**Portrait**), or over it,
   opened by a small button or a controller button.
 - Save states: Select+R1 in game keeps your place, in 10 slots.

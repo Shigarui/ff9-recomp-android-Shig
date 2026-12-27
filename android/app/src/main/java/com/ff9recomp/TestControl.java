@@ -44,6 +44,7 @@ public class TestControl extends BroadcastReceiver {
         for (String k : Settings.INTS) TYPES.put(k, Integer.class);
         for (String k : Settings.BOOLS) TYPES.put(k, Boolean.class);
         TYPES.put("guide_url", String.class);
+        TYPES.put(GuideApp.KEY, String.class);      // a package, or "none"
         TYPES.put("framegen", Boolean.class);
         TYPES.put("button_map", String.class);      // ButtonMap: "1,0,2,3,4,5,6,7,8,9,10,11"
         TYPES.put("button_map_touch", Boolean.class);   // ButtonMap on the on-screen buttons too

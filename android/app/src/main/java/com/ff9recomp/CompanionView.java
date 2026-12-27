@@ -162,7 +162,7 @@ public class CompanionView extends View {
             if (bmOn && "battle".equals(state.optString("mode")) && state.optJSONObject("bm") != null && isShown()) battleMenuDrawn();
             loadGameFont();
             if (flash != null && SystemClock.uptimeMillis() > flashUntil) { flash = null; invalidate(); }
-            if (GuideInstaller.busy || System.currentTimeMillis() < GuideInstaller.statusUntil) invalidate();   // its progress
+            if (SystemClock.uptimeMillis() - guideCheckedAt > 5000) refreshGuide();
             handler.postDelayed(this, 100);
         }
     };
@@ -180,7 +180,6 @@ public class CompanionView extends View {
         tab = Math.max(0, Math.min(TAB_EXTRA, prefs.getInt("deck_tab", TAB_AUTO)));
         partyHidden = prefs.getBoolean("deck_party_hidden", false);
         worldClose = prefs.getBoolean("world_close", true);
-        guideOn = prefs.getBoolean("guide_button", true);   // GitHub #123
         missOn = prefs.getBoolean("missables", true);   // Settings > Screens
         // Settings > Screens > Battle menu: 0 second screen only (the game's windows hidden while this
         // draws it), 1 both screens, 2 main screen only (the enemy panel, as before)
@@ -190,7 +189,7 @@ public class CompanionView extends View {
         fullView = Settings.get(c, Settings.find("battle_full")) != 0;   // Settings > Screens > Always the full view
     }
     private boolean fullView, inBattle;
-    boolean guideOn = true;     // the book (Settings > Second screen > Guide button)
+    boolean guideOn;     // the book: there is a guide to open, and Settings > Second screen > Guide button is on
 
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); handler.post(poll); }
     @Override protected void onDetachedFromWindow() { handler.removeCallbacks(poll); super.onDetachedFromWindow(); }
@@ -310,15 +309,11 @@ public class CompanionView extends View {
         c.drawColor(BG);
         hits.clear();
         if (state.optInt("ready") != 1) { panelBox.setEmpty(); return; }
-        String gs = GuideInstaller.status;
-        if (gs != null && System.currentTimeMillis() < GuideInstaller.statusUntil) { flash = gs; flashUntil = SystemClock.uptimeMillis() + 500; }
-        if (SystemClock.uptimeMillis() - guideCheckedAt > 5000) refreshGuide();
         ds.draw(c, getWidth(), getHeight(), state);
     }
 
     Typeface typeface() { return sansBold; }
     boolean typefaceReady() { return gameFont; }
-    boolean guideMissing() { return guideIntent == null && !GameActivity.hasGuide(); }
     void hit(RectF r, int kind, int arg) { hits.add(new Hit(r, kind, arg)); }
     boolean hot(int kind, int arg) { return pressed != null && pressed.kind == kind && pressed.arg == arg; }
     void toggleWorld() {
@@ -401,7 +396,7 @@ public class CompanionView extends View {
             if (hideAtLeft) hl = hb.right; else hr = hb.left - 6 * u;
         }
         float right = hr - 24 * u;
-        if (guideOn) {   // the book: Pixel Guide on this screen (or the player's own guide page, when set)
+        if (guideOn) {   // the book: the player's guide page or guide app on this screen
             RectF book = new RectF(right - 64 * u, head.top + 20 * u, right, rowB - 20 * u);
             boolean hot = pressed != null && pressed.kind == H_BOOK;
             if (hot) {
@@ -410,23 +405,9 @@ public class CompanionView extends View {
                 c.drawRoundRect(new RectF(book.left - 8 * u, book.top - 6 * u, book.right + 8 * u, book.bottom + 6 * u), 10 * u, 10 * u, fill);
             }
             drawBook(c, book, hot, u);
-            if (SystemClock.uptimeMillis() - guideCheckedAt > 5000) refreshGuide();
-            if (guideIntent == null && !GameActivity.hasGuide()) {   // not installed: a download badge
-                float br = 13 * u, bx = book.right, by = book.bottom;
-                fill.setShader(null);
-                fill.setColor(GuideInstaller.busy ? 0xFFE0B020 : 0xFF40B060);
-                c.drawCircle(bx, by, br, fill);
-                line.setColor(Color.WHITE);
-                line.setStrokeWidth(3 * u);
-                c.drawLine(bx, by - br * 0.55f, bx, by + br * 0.45f, line);
-                c.drawLine(bx - br * 0.45f, by, bx, by + br * 0.45f, line);
-                c.drawLine(bx + br * 0.45f, by, bx, by + br * 0.45f, line);
-            }
             hits.add(new Hit(new RectF(book.left - 12 * u, head.top, book.right + 16 * u, rowB), H_BOOK, 0));
             right = book.left - 34 * u;
         }
-        String gs = GuideInstaller.status;
-        if (gs != null && System.currentTimeMillis() < GuideInstaller.statusUntil) { flash = gs; flashUntil = SystemClock.uptimeMillis() + 500; }
         String gil = String.format(Locale.US, "%,d G", state.optLong("gil"));
         long t = state.optLong("time");
         String time = String.format(Locale.US, "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60);
@@ -876,12 +857,6 @@ public class CompanionView extends View {
                 c.drawRoundRect(new RectF(book.left - 10 * u, book.top - 8 * u, book.right + 10 * u, book.bottom + 8 * u), 10 * u, 10 * u, fill);
             }
             drawBook(c, book, hot, u);
-            if (SystemClock.uptimeMillis() - guideCheckedAt > 5000) refreshGuide();
-            if (guideIntent == null && !GameActivity.hasGuide()) {   // not installed: a download badge
-                fill.setShader(null);
-                fill.setColor(GuideInstaller.busy ? 0xFFE0B020 : 0xFF40B060);
-                c.drawCircle(book.right, book.bottom, 12 * u, fill);
-            }
             hits.add(new Hit(new RectF(book.left - 20 * u, r.top, r.right, r.bottom), H_BOOK, 0));
             rr = book.left - 30 * u;
         }
@@ -2606,9 +2581,8 @@ public class CompanionView extends View {
                 return;
             case H_BOOK:
                 if (GameActivity.hasGuide()) { GameActivity.toggleGuideFromPanel(); return; }   // the player's own page
-                refreshGuide();          // installed or removed meanwhile
+                refreshGuide();          // removed meanwhile
                 if (guideIntent != null) openGuide();
-                else GuideInstaller.start(getContext(), getDisplay() != null ? getDisplay().getDisplayId() : -1);
                 return;
         }
         int cmd = h.arg;
@@ -2625,16 +2599,16 @@ public class CompanionView extends View {
         GameActivity.commandFromPanel(cmd);
     }
 
-    // Pixel Guide (a game guide app, as in FF7Recomp): the book opens it here on the bottom
-    // screen; when it is not installed the book offers to install it (GuideInstaller).
-    static final String GUIDE_PACKAGE = "app.nanostack.pixelguide";
-    private android.content.Intent guideIntent;    // null: not installed
+    // The guide app (GuideApp: any installed app the player chose) opens here on the bottom screen.
+    // With nothing to open there is no book.
+    private android.content.Intent guideIntent;    // null: no app chosen, or not installed
     private long guideCheckedAt = -100000;
 
     private void refreshGuide() {
         guideCheckedAt = SystemClock.uptimeMillis();
-        try { guideIntent = getContext().getPackageManager().getLaunchIntentForPackage(GUIDE_PACKAGE); }
-        catch (RuntimeException e) { guideIntent = null; }
+        guideIntent = GuideApp.intent(getContext(), prefs);
+        boolean on = prefs.getBoolean("guide_button", true) && (guideIntent != null || GameActivity.hasGuide());   // GitHub #123
+        if (on != guideOn) { guideOn = on; invalidate(); }
     }
 
     /** Started straight from here with no activity of ours on this screen: the Thor gives an app
@@ -2649,7 +2623,7 @@ public class CompanionView extends View {
             getContext().startActivity(i, o.toBundle());
             GameActivity.guideOpened();
         } catch (RuntimeException e) {
-            note("Pixel Guide could not open");
+            note("The guide could not open");
         }
     }
 

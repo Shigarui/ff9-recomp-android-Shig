@@ -1047,6 +1047,35 @@ public class LauncherActivity extends Activity {
     }
 
     /** A window with the choices, the one in use marked; picking runs then. */
+    private void askGuidePage() {
+        android.content.SharedPreferences p = Settings.prefs(this);
+        LinearLayout box = column();
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setSingleLine(true);
+        e.setHint("https://... (a guide page you like)");
+        e.setText(p.getString("guide_url", ""));
+        e.setTextColor(TEXT);
+        e.setHintTextColor(DIM);
+        e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        box.addView(e);
+        styled(new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Guide page").setView(box)
+                .setPositiveButton("OK", (d, w) -> { p.edit().putString("guide_url", e.getText().toString().trim()).apply(); refresh(); })
+                .setNegativeButton("Cancel", null).show());
+    }
+
+    private void askGuideApp() {
+        android.content.SharedPreferences p = Settings.prefs(this);
+        java.util.List<String[]> apps = GuideApp.installed(this);
+        CharSequence[] names = new CharSequence[apps.size()];
+        int cur = -1;
+        for (int i = 0; i < names.length; i++) {
+            names[i] = apps.get(i)[0];
+            if (apps.get(i)[1].equals(GuideApp.chosen(p))) cur = i;
+        }
+        choose("Guide app", names, cur, w -> { p.edit().putString("guide_url", "").putString(GuideApp.KEY, apps.get(w)[1]).apply(); refresh(); });
+    }
+
     private void choose(String title, CharSequence[] items, int cur, java.util.function.IntConsumer then) {
         styled(new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(title)
                 .setSingleChoiceItems(items, cur, (d, w) -> { d.dismiss(); Sfx.play(this, Sfx.CURSOR); then.accept(w); })
@@ -1165,25 +1194,17 @@ public class LauncherActivity extends Activity {
             case "memoria_ini":
                 col.addView(settingRow("Edit Memoria.ini", "›", pre + "Every Memoria setting as text.", v -> editMemoriaIni()));
                 return;
-            case "guide": {
-                String url = p.getString("guide_url", "");
-                col.addView(settingRow("Guide page", url.isEmpty() ? "None" : url, pre + "A walkthrough page of your choice on the second screen: Select + L1, or the book on the panels, opens it. "
-                        + "It opens on the page you left it on; a new address starts over.", v -> {
-                    LinearLayout box = column();
-                    box.setPadding(dp(20), dp(8), dp(20), 0);
-                    android.widget.EditText e = new android.widget.EditText(this);
-                    e.setSingleLine(true);
-                    e.setHint("https://... (a guide page you like)");
-                    e.setText(p.getString("guide_url", ""));
-                    e.setTextColor(TEXT);
-                    e.setHintTextColor(DIM);
-                    e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
-                    box.addView(e);
-                    styled(new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Guide page").setView(box)
-                            .setPositiveButton("OK", (d, w) -> { p.edit().putString("guide_url", e.getText().toString().trim()).apply(); refresh(); })
-                            .setNeutralButton("None", (d, w) -> { p.edit().putString("guide_url", "").apply(); refresh(); })
-                            .setNegativeButton("Cancel", null).show());
-                }));
+            case "guide": {      // a web page or any installed app (GitHub #127)
+                String url = p.getString("guide_url", ""), app = GuideApp.chosen(p), name = app.isEmpty() ? null : GuideApp.name(this, app);
+                boolean picked = !p.getString(GuideApp.KEY, "").isEmpty();
+                String now = !url.isEmpty() ? url : name != null ? name : picked && !app.isEmpty() ? "App not installed" : "None";
+                col.addView(settingRow("Guide", now, pre + "What the book on the second screen opens: a walkthrough web page, which Select + L1 opens too and which stays on the page you left it on, "
+                        + "or any app you have, such as a browser, a PDF reader or a guide app.",
+                        v -> choose("Guide", new String[] { "None", "A web page…", "An app…" }, !url.isEmpty() ? 1 : name != null ? 2 : 0, w -> {
+                            if (w == 1) askGuidePage();
+                            else if (w == 2) askGuideApp();
+                            else { p.edit().putString("guide_url", "").putString(GuideApp.KEY, GuideApp.NONE).apply(); refresh(); }
+                        })));
                 return;
             }
             case "update": {

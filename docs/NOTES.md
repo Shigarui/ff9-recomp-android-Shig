@@ -2096,3 +2096,12 @@ The swirl stayed black. Three things, all needed:
   6 and 7, the candles' glows too. Only file materials (NAsset.Data) were copied properly. Materials and meshes made while running now are too.
 - Thor: FF9_TEST_FIELDS=2221:120, FF9_TEST_FIELDS_ONCE=1, FF9_TEST_STORY=9835 shows the stairs at once; the fade that builds them:
   FF9_TEST_STORY=9600, FF9_TEST_SCRIPT=16:23:200. FF9_TRACE_DRAWLOG=2000 logs one frame's draws with each material's colours.
+
+## The book opens any app (1.0.68, GitHub #127)
+- Pixel Guide became a paid app (new guides need a subscription), so the book no longer downloads it (GuideInstaller, GuideHostActivity
+  gone). Settings > Second screen > Guide: None, a web page (`guide_url`), or an installed app (`guide_app`: a package, "none", or empty:
+  Pixel Guide when it is installed, for those who had it). A web page wins over an app; choosing an app or None clears the page.
+- GuideApp.java; the manifest's <queries> asks for launcher apps, so the picker sees them. No guide set: no book (CompanionView.guideOn).
+- One screen: the guide app stays in front (the game used to be put back over it after 0.9 s).
+- Tested on ff9-emu with test_panels and a hand-made state.json (its second display: `am start --display 2`, `input -d 2 tap`): the book
+  shows only with a guide, in both looks, and opens Chrome on that display; every choice of the picker. Not run on the Thor.
