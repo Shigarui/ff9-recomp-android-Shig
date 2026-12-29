@@ -169,6 +169,7 @@ final class SteamLink {
         final SteamUser user = client.getHandler(SteamUser.class);
         volatile CompletableFuture<Boolean> connected = new CompletableFuture<>();
         volatile CompletableFuture<LoggedOnCallback> loggedOn = new CompletableFuture<>();
+        volatile long lastDown;                          // when a connection was last reported closed
         volatile boolean running = true;
         boolean playingSent;
         int app;                                         // FF9 (when the account owns it)
@@ -177,6 +178,7 @@ final class SteamLink {
         Session() {
             mgr.subscribe(ConnectedCallback.class, cb -> connected.complete(true));
             mgr.subscribe(DisconnectedCallback.class, cb -> {
+                lastDown = System.nanoTime();
                 IOException e = new IOException("disconnected from Steam");
                 connected.completeExceptionally(e);
                 loggedOn.completeExceptionally(e);
@@ -192,18 +194,28 @@ final class SteamLink {
             connected.get(30, TimeUnit.SECONDS);
         }
 
+        /** Closes the connection and waits until nothing more is heard of it for a second. JavaSteam
+         *  can report one lost connection twice, seconds apart, and does not say which connection it
+         *  means: a late report ended the next attempt, connecting again cancelled that one, whose
+         *  report ended the one after, and all the tries were gone in 20 ms. */
+        private void settle() throws InterruptedException {
+            client.disconnect();
+            long t0 = System.nanoTime(), quiet = TimeUnit.SECONDS.toNanos(1), most = TimeUnit.SECONDS.toNanos(5);
+            while (true) {
+                long now = System.nanoTime();
+                boolean heard = lastDown != 0 && lastDown - t0 > 0;
+                if (now - (heard ? lastDown : t0) >= quiet || now - t0 >= most) return;
+                Thread.sleep(50);
+            }
+        }
+
         /** The same client on a new connection (a few tries): what is under way with it (a sign-in the
          *  player has not approved yet) can go on. */
         void reconnect() throws Exception {
             Log.i(TAG, "reconnecting");
             long t0 = System.currentTimeMillis();
             for (int attempt = 1; ; attempt++) {
-                // the lost connection's callback must not end the new one
-                try { loggedOn.get(2, TimeUnit.SECONDS); }
-                catch (java.util.concurrent.TimeoutException e) {
-                    client.disconnect();
-                    try { loggedOn.get(5, TimeUnit.SECONDS); } catch (Exception ignored) {}
-                } catch (java.util.concurrent.ExecutionException ignored) {}
+                settle();                                // the lost connection's report must not end the new one
                 connected = new CompletableFuture<>();
                 loggedOn = new CompletableFuture<>();
                 client.connect();

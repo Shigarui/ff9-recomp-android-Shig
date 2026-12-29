@@ -2115,3 +2115,12 @@ The swirl stayed black. Three things, all needed:
   itself and reconnects (Session.reconnect); an expired QR code is replaced; 15 minutes in all. As FF7Recomp 2.0.76.
 - Tested on ff9-emu: the shortcut by touch and D-pad; the QR window past the cutoff against Steam; the password cases against
   task-coord/fake-steam. Not tested: a password sign-in with a real account; the Thor.
+
+## The Steam reconnect could use up its tries at once, or crash (1.0.70, as FF8Recomp 0.4.36)
+- JavaSteam can report one lost connection twice, and does not say which connection it means. In 1.0.69 a late report ended the new
+  attempt, connecting again cancelled that one, whose report ended the next: several tries gone in a few ms. Connecting and closing
+  that fast also hit a race in JavaSteam (NullPointerException in CMClient's disconnect handler, on its own thread), which ends the app.
+- Session.settle() before every attempt: disconnect, then wait until no DisconnectedCallback has come for 1 s (5 s at most).
+- Tested on ff9-emu against Steam's servers (task-coord/fake-steam/FakeSteam-ff9.java) with a late report injected: 1.0.69 crashed in
+  4 of 4 runs, within the first 3 reconnects; 1.0.70 reconnected 4 of 4 times. Plain reconnects 6 of 6; a QR sign-in left alone was
+  cut at 72 s and back after 1.3 s. Not tested: a completed sign-in with a real account; the Thor.
