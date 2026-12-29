@@ -2105,3 +2105,13 @@ The swirl stayed black. Three things, all needed:
 - One screen: the guide app stays in front (the game used to be put back over it after 0.9 s).
 - Tested on ff9-emu with test_panels and a hand-made state.json (its second display: `am start --display 2`, `input -d 2 tap`): the book
   shows only with a guide, in both looks, and opens Chrome on that display; every choice of the picker. Not run on the Thor.
+
+## Taking a shortcut's own button away; the Steam sign-in goes on (1.0.69, GitHub #130, FF7Recomp #170)
+- #130: a shortcut's own button (Controls > Shortcuts) could only be taken away with "None", under the list beside Cancel, and a
+  controller's cursor went from the list to Cancel. The list now starts with "Remove R1" (when there is one); the status line says so
+  after. R1 as Keep a save state takes R1 from the game, so L1 + R1 no longer flees: the list says that for L1 and R1.
+- Steam closes a connection that has not logged on after ~65 s; JavaSteam's pollingWaitForResult then ends with a CancellationException,
+  which was taken for the player's Cancel: the window closed silently (seen on ff9-emu with 1.0.68). SteamLink.awaitApproval polls
+  itself and reconnects (Session.reconnect); an expired QR code is replaced; 15 minutes in all. As FF7Recomp 2.0.76.
+- Tested on ff9-emu: the shortcut by touch and D-pad; the QR window past the cutoff against Steam; the password cases against
+  task-coord/fake-steam. Not tested: a password sign-in with a real account; the Thor.

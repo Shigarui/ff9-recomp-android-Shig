@@ -73,6 +73,9 @@ final class SteamFiles {
         }
     }
 
+    /** Makes sure the full BouncyCastle is "BC" (the static block above has run). */
+    static void bouncyCastle() {}
+
     interface Progress { void update(String what); }
 
     static final String NOT_OWNED = "this Steam account does not own FINAL FANTASY IX";

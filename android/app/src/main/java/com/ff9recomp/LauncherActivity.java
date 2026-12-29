@@ -1447,8 +1447,8 @@ public class LauncherActivity extends Activity {
                 break;
             case KeyEvent.KEYCODE_BUTTON_SELECT: u.add("every Select + … shortcut"); u.add("the game's Select"); break;
             case KeyEvent.KEYCODE_BUTTON_START: u.add("the game's pause, and Select + Start"); break;
-            case KeyEvent.KEYCODE_BUTTON_L1: u.add("the game's L1"); u.add("Select + L1"); break;
-            case KeyEvent.KEYCODE_BUTTON_R1: u.add("the game's R1"); u.add("Select + R1"); break;
+            case KeyEvent.KEYCODE_BUTTON_L1: u.add("the game's L1 (L1 + R1 flees)"); u.add("Select + L1"); break;
+            case KeyEvent.KEYCODE_BUTTON_R1: u.add("the game's R1 (L1 + R1 flees)"); u.add("Select + R1"); break;
             case KeyEvent.KEYCODE_BUTTON_R2: u.add("the game's R2"); u.add("Select + R2"); break;
             case KeyEvent.KEYCODE_BUTTON_L2: u.add("the game's L2"); if (p.getBoolean("battle_camera", true)) u.add("in battle, the camera's zoom"); break;
             default: u.add("the game's " + keyName(code));
@@ -1459,13 +1459,16 @@ public class LauncherActivity extends Activity {
     /** A shortcut's own button: press one, or pick one; the list says what each does now, and
      *  taking one that's in use says what it takes over first. */
     private void pickShortcutButton(int i) {
-        String key = GameActivity.HOTKEYS[i];
-        CharSequence[] items = new CharSequence[HOTKEY_PICK_NAMES.length];
-        for (int k = 0; k < items.length; k++) items[k] = withNote(HOTKEY_PICK_NAMES[k], usesOf(HOTKEY_PICK_CODES[k], i));
+        int own = Settings.prefs(this).getInt(GameActivity.HOTKEYS[i], 0);
+        // with a button of its own, taking it away comes first in the list (GitHub #130: "None" sat
+        // under the list beside Cancel, and the cursor went to Cancel)
+        int first = own == 0 ? 0 : 1;
+        CharSequence[] items = new CharSequence[HOTKEY_PICK_NAMES.length + first];
+        if (own != 0) items[0] = withNote("Remove " + keyName(own), keyName(own) + " is the game's again; " + SHORTCUT_COMBOS[i] + " stays");
+        for (int k = 0; k < HOTKEY_PICK_NAMES.length; k++) items[k + first] = withNote(HOTKEY_PICK_NAMES[k], usesOf(HOTKEY_PICK_CODES[k], i));
         AlertDialog d = styled(new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(SHORTCUT_NAMES[i] + ": press a controller button, or pick one")
-                .setItems(items, (x, w) -> confirmShortcut(i, HOTKEY_PICK_CODES[w]))
-                .setPositiveButton("None", (x, w) -> { Settings.prefs(this).edit().putInt(key, 0).apply(); refresh(); })
+                .setItems(items, (x, w) -> { if (w < first) removeShortcut(i); else confirmShortcut(i, HOTKEY_PICK_CODES[w - first]); })
                 .setNegativeButton("Cancel", null)
                 .show());
         d.setOnKeyListener((x, code, e) -> {
@@ -1482,6 +1485,13 @@ public class LauncherActivity extends Activity {
             confirmShortcut(i, code);
             return true;
         });
+    }
+
+    private void removeShortcut(int i) {
+        int code = Settings.prefs(this).getInt(GameActivity.HOTKEYS[i], 0);
+        Settings.prefs(this).edit().putInt(GameActivity.HOTKEYS[i], 0).apply();
+        refresh();
+        status.setText(SHORTCUT_NAMES[i] + ": " + keyName(code) + " removed. " + SHORTCUT_COMBOS[i] + " still does it.");
     }
 
     private void confirmShortcut(int i, int code) {
@@ -1505,7 +1515,7 @@ public class LauncherActivity extends Activity {
             final int k = i;
             int code = p.getInt(GameActivity.HOTKEYS[i], 0);
             col.addView(settingRow(SHORTCUT_NAMES[i], SHORTCUT_COMBOS[i] + (code != 0 ? "   or  " + keyName(code) : ""),
-                    SHORTCUT_HELP[i] + (code != 0 ? " " + keyName(code) + " does it too, and only that." : "") + " A: give it a button of its own too.", v -> pickShortcutButton(k)));
+                    SHORTCUT_HELP[i] + (code != 0 ? " " + keyName(code) + " does it too, and only that. A: change or remove " + keyName(code) + "." : " A: give it a button of its own too."), v -> pickShortcutButton(k)));
         }
         Settings.Option pk = Settings.find("panel_key");
         View pr = optionRow(pk, null);

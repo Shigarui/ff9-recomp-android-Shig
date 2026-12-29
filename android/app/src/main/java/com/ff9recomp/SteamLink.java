@@ -28,13 +28,16 @@ import java.util.concurrent.TimeUnit;
 import in.dragonbra.javasteam.base.ClientMsgProtobuf;
 import in.dragonbra.javasteam.enums.EMsg;
 import in.dragonbra.javasteam.enums.EResult;
+import in.dragonbra.javasteam.protobufs.steamclient.SteammessagesAuthSteamclient.CAuthentication_AllowedConfirmation;
+import in.dragonbra.javasteam.protobufs.steamclient.SteammessagesAuthSteamclient.EAuthSessionGuardType;
 import in.dragonbra.javasteam.protobufs.steamclient.SteammessagesClientserver;
 import in.dragonbra.javasteam.protobufs.steamclient.SteammessagesClientserverUserstats;
 import in.dragonbra.javasteam.protobufs.steamclient.SteammessagesClientserverUserstats.CMsgClientStoreUserStats2;
 import in.dragonbra.javasteam.steam.authentication.AuthPollResult;
+import in.dragonbra.javasteam.steam.authentication.AuthSession;
 import in.dragonbra.javasteam.steam.authentication.AuthSessionDetails;
+import in.dragonbra.javasteam.steam.authentication.AuthenticationException;
 import in.dragonbra.javasteam.steam.authentication.CredentialsAuthSession;
-import in.dragonbra.javasteam.steam.authentication.IAuthenticator;
 import in.dragonbra.javasteam.steam.authentication.IChallengeUrlChanged;
 import in.dragonbra.javasteam.steam.authentication.QrAuthSession;
 import in.dragonbra.javasteam.steam.authentication.SteamAuthentication;
@@ -164,8 +167,8 @@ final class SteamLink {
                 .create(b -> b.withProtocolTypes(in.dragonbra.javasteam.networking.steam3.ProtocolTypes.WEB_SOCKET)));
         final CallbackManager mgr = new CallbackManager(client);
         final SteamUser user = client.getHandler(SteamUser.class);
-        final CompletableFuture<Boolean> connected = new CompletableFuture<>();
-        final CompletableFuture<LoggedOnCallback> loggedOn = new CompletableFuture<>();
+        volatile CompletableFuture<Boolean> connected = new CompletableFuture<>();
+        volatile CompletableFuture<LoggedOnCallback> loggedOn = new CompletableFuture<>();
         volatile boolean running = true;
         boolean playingSent;
         int app;                                         // FF9 (when the account owns it)
@@ -178,7 +181,7 @@ final class SteamLink {
                 connected.completeExceptionally(e);
                 loggedOn.completeExceptionally(e);
             });
-            mgr.subscribe(LoggedOnCallback.class, loggedOn::complete);
+            mgr.subscribe(LoggedOnCallback.class, cb -> loggedOn.complete(cb));
             Thread pump = new Thread(() -> { while (running) mgr.runWaitCallbacks(250L); }, "steam-callbacks");
             pump.setDaemon(true);
             pump.start();
@@ -187,6 +190,31 @@ final class SteamLink {
 
         void awaitConnected() throws Exception {
             connected.get(30, TimeUnit.SECONDS);
+        }
+
+        /** The same client on a new connection (a few tries): what is under way with it (a sign-in the
+         *  player has not approved yet) can go on. */
+        void reconnect() throws Exception {
+            Log.i(TAG, "reconnecting");
+            long t0 = System.currentTimeMillis();
+            for (int attempt = 1; ; attempt++) {
+                // the lost connection's callback must not end the new one
+                try { loggedOn.get(2, TimeUnit.SECONDS); }
+                catch (java.util.concurrent.TimeoutException e) {
+                    client.disconnect();
+                    try { loggedOn.get(5, TimeUnit.SECONDS); } catch (Exception ignored) {}
+                } catch (java.util.concurrent.ExecutionException ignored) {}
+                connected = new CompletableFuture<>();
+                loggedOn = new CompletableFuture<>();
+                client.connect();
+                try {
+                    awaitConnected();
+                    return;
+                } catch (Exception e) {
+                    Log.w(TAG, "reconnect " + attempt + " failed: " + e);
+                    if (attempt >= 8 || System.currentTimeMillis() - t0 > 90_000) throw e;
+                }
+            }
         }
 
         void logOn(String account, String refreshToken) throws Exception {
@@ -219,27 +247,123 @@ final class SteamLink {
      * cancel[0].cancel(true), or it times out), then reads the account's FF9 achievements.
      */
     void signInQr(QrListener l, Future<?>[] cancel) {
-        String err = null;
+        CompletableFuture<Void> stop = new CompletableFuture<>();
+        if (cancel != null) cancel[0] = stop;
+        long t0 = System.currentTimeMillis();
+        String err;
         try (Session s = new Session()) {
             s.awaitConnected();
             AuthSessionDetails d = new AuthSessionDetails();
             d.deviceFriendlyName = "FF9Recomp";
             d.persistentSession = true;               // a token that stays valid for later sign-ins
             QrAuthSession qs = new SteamAuthentication(s.client).beginAuthSessionViaQR(d).get(30, TimeUnit.SECONDS);
-            qs.setChallengeUrlChanged(new IChallengeUrlChanged() {
-                @Override public void onChanged(QrAuthSession q) { l.qr(q.getChallengeUrl()); }
-            });
-            l.qr(qs.getChallengeUrl());
-            CompletableFuture<AuthPollResult> poll = qs.pollingWaitForResult();
-            if (cancel != null) cancel[0] = poll;
-            err = finish(s, poll.get());
-        } catch (java.util.concurrent.CancellationException e) {
-            err = "cancelled";
+            AuthPollResult approved = null;
+            while (approved == null) {
+                qs.setChallengeUrlChanged(new IChallengeUrlChanged() {
+                    @Override public void onChanged(QrAuthSession q) { l.qr(q.getChallengeUrl()); }
+                });
+                l.qr(qs.getChallengeUrl());
+                try {
+                    approved = awaitApproval(qs, null, stop, s::reconnect);
+                } catch (Exception e) {
+                    // Steam forgets a QR code after a few minutes: show a new one
+                    AuthenticationException r = refusal(e);
+                    if (r == null || (r.getResult() != EResult.FileNotFound && r.getResult() != EResult.Expired)
+                            || stop.isDone() || System.currentTimeMillis() - t0 > SIGN_IN_MS) throw e;
+                    Log.i(TAG, "the QR code expired (" + r.getResult() + "): asking for a new one");
+                    try {
+                        qs = new SteamAuthentication(s.client).beginAuthSessionViaQR(d).get(30, TimeUnit.SECONDS);
+                    } catch (Exception lost) {
+                        s.reconnect();
+                        qs = new SteamAuthentication(s.client).beginAuthSessionViaQR(d).get(30, TimeUnit.SECONDS);
+                    }
+                }
+            }
+            err = finish(s, approved);
         } catch (Throwable e) {
-            Log.e(TAG, "sign-in failed", e);
-            err = message(e);
+            err = stop.isDone() ? "cancelled" : message(e);
+            if (!stop.isDone()) Log.e(TAG, "sign-in failed", e);
         }
         l.done(err);
+    }
+
+    interface Reconnect { void run() throws Exception; }
+
+    /** How long a sign-in waits for the player. */
+    private static final long SIGN_IN_MS = 15 * 60_000;
+
+    /**
+     * Waits until the player approves the sign-in in the Steam app or, when Steam offers no approval
+     * (l given), types the Steam Guard code.
+     *
+     * Steam closes a connection that has not logged on after about a minute (FF7Recomp GitHub #170),
+     * and Android can cut it while the player is in the Steam app. The sign-in itself lives on at
+     * Steam, so this reconnects and goes on with it. (JavaSteam's own pollingWaitForResult ends
+     * there, with a CancellationException that looked like the player cancelling: the window closed
+     * without a word.)
+     */
+    static AuthPollResult awaitApproval(AuthSession a, GuardListener l, CompletableFuture<?> stop,
+                                        Reconnect reconnect) throws Exception {
+        EAuthSessionGuardType type = null;            // the kind of code to ask for, or null
+        String email = null;
+        boolean app = false;
+        if (l != null) for (CAuthentication_AllowedConfirmation c : a.getAllowedConfirmations()) {
+            EAuthSessionGuardType t = c.getConfirmationType();
+            if (t == EAuthSessionGuardType.k_EAuthSessionGuardType_DeviceConfirmation) app = true;
+            else if (type == null && (t == EAuthSessionGuardType.k_EAuthSessionGuardType_DeviceCode
+                    || t == EAuthSessionGuardType.k_EAuthSessionGuardType_EmailCode)) {
+                type = t;
+                if (t == EAuthSessionGuardType.k_EAuthSessionGuardType_EmailCode)
+                    email = c.getAssociatedMessage() == null ? "" : c.getAssociatedMessage();
+            }
+        }
+        CompletableFuture<String> answer = null;
+        if (app) l.approveInApp();
+        else if (type != null) answer = l.code(email, false);
+        long end = System.currentTimeMillis() + SIGN_IN_MS;
+        int failures = 0;
+        while (true) {
+            if (stop.isDone() || (answer != null && answer.isCancelled()))
+                throw new java.util.concurrent.CancellationException();
+            if (System.currentTimeMillis() > end) throw new IOException("the sign-in took too long. Try again.");
+            try {
+                if (answer != null && answer.isDone()) {
+                    boolean wrong = false;
+                    try {
+                        ((CredentialsAuthSession) a).sendSteamGuardCode(answer.join(), type, a.getDefaultScope())
+                                .get(30, TimeUnit.SECONDS);
+                    } catch (Exception e) {
+                        AuthenticationException r = refusal(e);
+                        if (r == null || (r.getResult() != EResult.InvalidLoginAuthCode
+                                && r.getResult() != EResult.TwoFactorCodeMismatch)) throw e;
+                        wrong = true;
+                    }
+                    answer = wrong ? l.code(email, true) : null;
+                }
+                AuthPollResult r = a.pollAuthSessionStatus().get(30, TimeUnit.SECONDS);
+                if (r != null) return r;
+                failures = 0;
+            } catch (Exception e) {
+                if (refusal(e) != null) throw e;      // Steam's answer, not a lost connection
+                if (stop.isDone()) continue;
+                Log.i(TAG, "connection lost while waiting for the player: " + e);
+                if (++failures > 5) throw new IOException("the connection to Steam keeps dropping");
+                reconnect.run();
+                continue;                             // ask at once: it may be approved by now
+            }
+            CompletableFuture<?> wake = answer == null ? stop : CompletableFuture.anyOf(stop, answer);
+            try {
+                wake.get((long) (Math.max(0.1f, a.getPollingInterval()) * 1000), TimeUnit.MILLISECONDS);
+            } catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException
+                     | java.util.concurrent.CancellationException ignored) {}
+        }
+    }
+
+    /** Steam's own refusal among e's causes, or null (a lost connection, no answer in time). */
+    private static AuthenticationException refusal(Throwable e) {
+        for (; e != null; e = e.getCause())
+            if (e instanceof AuthenticationException) return (AuthenticationException) e;
+        return null;
     }
 
     /**
@@ -248,28 +372,10 @@ final class SteamLink {
      * sign-in; a typed code (Steam app or email) works too. Runs on the caller's thread.
      */
     void signInPassword(String account, String password, GuardListener l, Future<?>[] cancel) {
-        String err = null;
+        String err;
         try (Session s = new Session()) {
             s.awaitConnected();
-            AuthSessionDetails d = new AuthSessionDetails();
-            d.deviceFriendlyName = "FF9Recomp";
-            d.persistentSession = true;
-            d.username = account;
-            d.password = password;
-            d.authenticator = new IAuthenticator() {
-                @Override public CompletableFuture<Boolean> acceptDeviceConfirmation() {
-                    l.approveInApp();
-                    return CompletableFuture.completedFuture(true);
-                }
-                @Override public CompletableFuture<String> getDeviceCode(boolean retry) { return l.code(null, retry); }
-                @Override public CompletableFuture<String> getEmailCode(String email, boolean retry) {
-                    return l.code(email == null ? "" : email, retry);
-                }
-            };
-            CredentialsAuthSession cs = new SteamAuthentication(s.client).beginAuthSessionViaCredentials(d).get(30, TimeUnit.SECONDS);
-            CompletableFuture<AuthPollResult> poll = cs.pollingWaitForResult();
-            if (cancel != null) cancel[0] = poll;
-            err = finish(s, poll.get());
+            err = finish(s, passwordAuth(s.client, account, password, l, cancel, s::reconnect));
         } catch (java.util.concurrent.CancellationException e) {
             err = "cancelled";
         } catch (Throwable e) {
@@ -279,17 +385,55 @@ final class SteamLink {
         l.done(err);
     }
 
+    /** The password and Steam Guard, up to Steam's token. */
+    static AuthPollResult passwordAuth(SteamClient client, String account, String password, GuardListener l,
+                                       Future<?>[] cancel, Reconnect reconnect) throws Exception {
+        SteamFiles.bouncyCastle();                    // JavaSteam encrypts the password with "BC"
+        AuthSessionDetails d = new AuthSessionDetails();
+        d.deviceFriendlyName = "FF9Recomp";
+        d.persistentSession = true;
+        d.username = account;
+        d.password = password;
+        CompletableFuture<Void> stop = new CompletableFuture<>();
+        if (cancel != null) cancel[0] = stop;
+        try {
+            CredentialsAuthSession cs;
+            try {
+                cs = new SteamAuthentication(client).beginAuthSessionViaCredentials(d).get(30, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                if (stop.isDone()) throw new java.util.concurrent.CancellationException();
+                if (refusal(e) != null || e instanceof java.util.concurrent.TimeoutException) throw e;
+                Log.w(TAG, "connection lost during the password sign-in: " + e);
+                throw new IOException("disconnected from Steam. Try again.");
+            }
+            return awaitApproval(cs, l, stop, reconnect);
+        } finally {
+            d.password = null;
+        }
+    }
+
     private static String passwordMessage(Throwable e) {
         String m = message(e);
         if (m.contains("InvalidPassword") || m.contains("AccountNotFound"))
             return "Steam did not accept that account name or password";
         if (m.contains("RateLimitExceeded")) return "too many tries: wait a while, then try again";
+        AuthenticationException r = refusal(e);
+        if (r != null && (r.getResult() == EResult.Expired || r.getResult() == EResult.FileNotFound))
+            return "the sign-in took too long and Steam ended it. Try again.";
         return m;
     }
 
     /** After Steam's approval: log on with the new token, keep it, read the account's achievements. */
     private String finish(Session s, AuthPollResult r) throws Exception {
-        s.logOn(r.getAccountName(), r.getRefreshToken());
+        try {
+            s.logOn(r.getAccountName(), r.getRefreshToken());
+        } catch (TokenRejected e) {
+            throw e;
+        } catch (Exception e) {                       // Steam closed the connection just then
+            Log.w(TAG, "log on after the sign-in failed: " + e);
+            s.reconnect();
+            s.logOn(r.getAccountName(), r.getRefreshToken());
+        }
         synchronized (LOCK) {
             prefs.edit().putString("account", r.getAccountName()).putString("token", r.getRefreshToken()).apply();
             try {
