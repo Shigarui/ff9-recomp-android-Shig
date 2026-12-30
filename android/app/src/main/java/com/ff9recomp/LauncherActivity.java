@@ -1210,7 +1210,7 @@ public class LauncherActivity extends Activity {
             case "update": {
                 Updater.Release up = Updater.available;
                 col.addView(settingRow("Updates", up != null ? up.version + " is out" : "FF9Recomp " + Reports.version(this),
-                        pre + (up != null ? "Version " + up.version + " is out: your imported game, mods and saves are kept. A updates." : "Checked when the launcher opens. A checks now."),
+                        pre + (up != null ? "Version " + up.version + " is out: your imported game, mods and saves are kept. " + (Updater.downloaded(this, up) ? "It is downloaded: A installs it." : "A updates.") : "Checked when the launcher opens. A checks now."),
                         v -> updateOrCheck()));
                 return;
             }
@@ -3769,7 +3769,7 @@ public class LauncherActivity extends Activity {
         Updater.Release up = Updater.available;
         col.addView(note("FF9Recomp " + Reports.version(this) + (up != null ? ". Version " + up.version + " is out: your imported game, mods and saves are kept." : ".")));
         ViewGroup ap = buttons();
-        ap.addView(button(up != null ? "Update to " + up.version : "Check for updates", v -> updateOrCheck()));
+        ap.addView(button(up != null ? (Updater.downloaded(this, up) ? "Install " : "Update to ") + up.version : "Check for updates", v -> updateOrCheck()));
         col.addView(ap);
         return col;
     }
@@ -4297,7 +4297,7 @@ public class LauncherActivity extends Activity {
         styled(new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("Update available: " + r.version)
                 .setMessage("You have " + Updater.installedVersion(this) + ". Your game files, mods and saves stay.\n\n" + notes)
-                .setPositiveButton("Update now", (d, w) -> { show("game"); updateOrCheck(); })
+                .setPositiveButton(Updater.downloaded(this, r) ? "Install" : "Update now", (d, w) -> { show("game"); updateOrCheck(); })
                 .setNegativeButton("Later", null)
                 .setNeutralButton("Skip this version", (d, w) -> pr.edit().putString("update_skipped", r.version).apply())
                 .show());
@@ -4312,10 +4312,14 @@ public class LauncherActivity extends Activity {
             try { Updater.install(this, r); }
             catch (Exception e) { Updater.busy = false; Updater.status = "Update failed: " + e.getMessage(); }
         }).start();
+        final boolean had = Updater.downloaded(this, r);
         content.post(new Runnable() {
+            boolean told = had;
             @Override public void run() {
+                if (isFinishing()) return;
+                if (!told && !Updater.busy && Updater.downloaded(LauncherActivity.this, r)) { told = true; refresh(); }     // the button says Install now
                 status.setText(Updater.status + (Updater.percent >= 0 ? " " + Updater.percent + "%" : ""));
-                if (Updater.busy) content.postDelayed(this, 300);
+                if (Updater.busy || Updater.asking()) content.postDelayed(this, 300);        // until Android has the player's answer
             }
         });
     }

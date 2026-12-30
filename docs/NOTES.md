@@ -2124,3 +2124,16 @@ The swirl stayed black. Three things, all needed:
 - Tested on ff9-emu against Steam's servers (task-coord/fake-steam/FakeSteam-ff9.java) with a late report injected: 1.0.69 crashed in
   4 of 4 runs, within the first 3 reconnects; 1.0.70 reconnected 4 of 4 times. Plain reconnects 6 of 6; a QR sign-in left alone was
   cut at 72 s and back after 1.3 s. Not tested: a completed sign-in with a real account; the Thor.
+
+## A downloaded update is kept; what the virus scanners flag (1.0.71, FF7Recomp #170, GitHub #131)
+- Updater: the APK stays in cache/update until it is installed. Android says nothing when its window could not show or was left without an
+  answer, so the launcher no longer waits for it: "Install N" asks again, with no second download. A new try abandons the one before, and
+  its late answer is ignored. CLEAR_TASK on Android's window: one left open belongs to the abandoned try, and came back instead.
+- Tested on ff9-emu: this code as 1.0.60, updating to 1.0.70 from GitHub: window left open, cancelled, installed; one download in all.
+- #131, VirusTotal: 1.0.64 to 1.0.70 are flagged by 7 or 8 of about 62 as Gen:Variant.Yogi (Bitdefender's engine, used by ALYac, Arcabit,
+  Emsisoft, GData and VIPRE); FF7 2.0.79 and FF8 0.4.36 by none. The match is on engine/FF9Engine.dll alone (10 of 69); classes.dex and the
+  native libraries are clean. The DLL is built here from src/engine; it had no name, version or product. It has them now (AssemblyInfo.cs;
+  rcsc writes the version resource, as csc does). Whether that changes the verdict is not known until the release is scanned.
+- Scripts that compare the player's facing (FF7Recomp #154: an exact number a stick rarely hits): searched all 1,395 scripts in p0data7.bin
+  (0x78 250 3 with a comparison). All are ranges but one: Cleyra's entrance (EVT_CLEYRA1_ENT_2) runs a block unless the facing is
+  exactly 36, so a stick never misses it. Nothing to change.

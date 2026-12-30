@@ -30,8 +30,9 @@ static class Rcsc {
         string pdb = parsed.EmitPdb ? Path.ChangeExtension(outPath, ".pdb") : null;
         Microsoft.CodeAnalysis.Emit.EmitResult res;
         using (var pe = new MemoryStream())
-        using (var ps = new MemoryStream()) {
-            res = comp.Emit(pe, pdb != null ? ps : null, options: parsed.EmitOptions);
+        using (var ps = new MemoryStream())
+        using (var details = comp.CreateDefaultWin32Resources(true, false, null, null)) {      // as csc: the version details from the assembly's attributes
+            res = comp.Emit(pe, pdb != null ? ps : null, win32Resources: details, options: parsed.EmitOptions);
             int warnings = 0;
             foreach (var d in res.Diagnostics) {
                 if (d.Severity == DiagnosticSeverity.Error) Console.Error.WriteLine(d.ToString());
