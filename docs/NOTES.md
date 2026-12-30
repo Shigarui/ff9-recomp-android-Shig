@@ -2134,6 +2134,7 @@ The swirl stayed black. Three things, all needed:
   Emsisoft, GData and VIPRE); FF7 2.0.79 and FF8 0.4.36 by none. The match is on engine/FF9Engine.dll alone (10 of 69); classes.dex and the
   native libraries are clean. The DLL is built here from src/engine; it had no name, version or product. It has them now (AssemblyInfo.cs;
   rcsc writes the version resource, as csc does). Whether that changes the verdict is not known until the release is scanned.
+- Thor: a field, the world map, the menu and the second screen run with this engine file; the updater was not tried there.
 - Scripts that compare the player's facing (FF7Recomp #154: an exact number a stick rarely hits): searched all 1,395 scripts in p0data7.bin
   (0x78 250 3 with a comparison). All are ranges but one: Cleyra's entrance (EVT_CLEYRA1_ENT_2) runs a block unless the facing is
   exactly 36, so a stick never misses it. Nothing to change.
