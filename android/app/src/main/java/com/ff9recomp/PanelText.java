@@ -59,6 +59,7 @@ final class PanelText {
         es("Random battles on", "Combates aleatorios activados"); es("No random battles", "Sin combates aleatorios");
         es("Battle assistance on", "Ayuda en combate activada"); es("Battle assistance off", "Ayuda en combate desactivada");
         es("9999 damage on", "Daño 9999 activado"); es("9999 damage off", "Daño 9999 desactivado");
+        es("Auto escape", "Huida automática"); es("Auto escape off", "Huida automática desactivada"); es("The party runs when it can", "El grupo huye cuando puede");
         es("The guide could not open", "No se pudo abrir la guía");
         es("Can be missed here: see Auto", "Se puede perder aquí: mira Auto");
         es("Save to which slot?", "¿En qué ranura guardar?"); es("Load which slot?", "¿Qué ranura cargar?"); es("Empty", "Vacía");

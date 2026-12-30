@@ -29,7 +29,7 @@ import android.view.View;
  * with [AnalogControl] RightStickCamera) and L3 / R3 under SELECT / START (Memoria's [Control]
  * L3BindCheat / R3BindCheat, e.g. high speed mode).
  *
- * BOOST (under START, GitHub #44): opens a row of the four boosters at the top of the screen
+ * BOOST (under START, GitHub #44): opens a row of the boosters at the top of the screen
  * (High speed, No battles, Battle assist, 9999 damage), the ones the AYN Thor's bottom screen has
  * on its Extras page; a tap turns one on or off (GameActivity.commandFromPanel, engine
  * Core/Companion.cs), and BOOST again closes the row. Not sent to the game as a button.
@@ -81,10 +81,10 @@ final class TouchControls extends View {
             withExtra = { a, b, x, y, l1, l2, r1, r2, select, start, l3, r3, boost, mods };
 
     // the boosters' row (BOOST): CompanionView's commands and the state keys that say they are on
-    private static final String[] BOOST_NAMES = { "High speed", "No battles", "Battle assist", "9999 damage" };
-    private static final int[] BOOST_CMDS = { 1, 4, 5, 6 };
-    private static final String[] BOOST_KEYS = { "speed", "noenc", "bplus", "dmg" };
-    private final RectF[] boostRects = { new RectF(), new RectF(), new RectF(), new RectF() };
+    private static final String[] BOOST_NAMES = { "High speed", "No battles", "Battle assist", "9999 damage", "Auto escape" };
+    private static final int[] BOOST_CMDS = { 1, 4, 5, 6, CompanionView.CMD_ESCAPE };
+    private static final String[] BOOST_KEYS = { "speed", "noenc", "bplus", "dmg", "esc" };
+    private final RectF[] boostRects = { new RectF(), new RectF(), new RectF(), new RectF(), new RectF() };
     private boolean boostOpen;
     private final Runnable boostRefresh = new Runnable() {
         @Override public void run() { if (boostOpen) { invalidate(); postDelayed(this, 500); } }
@@ -577,8 +577,23 @@ final class TouchControls extends View {
         for (String n : BOOST_NAMES) nameW = Math.max(nameW, small.measureText(n));
         java.util.ArrayList<float[]> shown = new java.util.ArrayList<>();
         for (Btn btn : buttons) if (!gone(btn)) shown.add(new float[] { btn.r.left, btn.r.top, btn.r.right, btn.r.bottom });
-        float[][] at = BoostLayout.place(w, unit, nameW, boostTop, boostLow, shown.toArray(new float[0][]));
-        for (int i = 0; i < 4; i++) boostRects[i].set(at[i][0], at[i][1], at[i][2], at[i][3]);
+        float[][] at = BoostLayout.place(boostRects.length, w, unit, nameW, boostTop, boostLow, shown.toArray(new float[0][]));
+        for (int i = 0; i < boostRects.length; i++) boostRects[i].set(at[i][0], at[i][1], at[i][2], at[i][3]);
+    }
+
+    /** The first y from top where a box of this height between left and right covers no shown button, or top if none ends above limit. */
+    float clearFrom(float left, float right, float top, float height, float limit) {
+        float y = top, gap = unit * 0.15f;
+        for (int pass = 0; pass <= buttons.length; pass++) {
+            boolean moved = false;
+            for (Btn b : buttons) {
+                if (gone(b) || b.r.right <= left || b.r.left >= right || b.r.bottom <= y || b.r.top >= y + height) continue;
+                y = b.r.bottom + gap;
+                moved = true;
+            }
+            if (!moved) return y + height <= limit ? y : top;
+        }
+        return top;
     }
 
     private boolean stick() { return extra && !stickHidden; }
@@ -747,7 +762,7 @@ final class TouchControls extends View {
         org.json.JSONObject st = null;
         String js = GameActivity.companionState();
         if (js != null) try { st = new org.json.JSONObject(js); } catch (Exception ignored) { }
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < boostRects.length; i++) {
             RectF r = boostRects[i];
             boolean on = st != null && st.optInt(BOOST_KEYS[i]) == 1;
             fill.setColor(on ? 0xB0C89B28 : 0x80000000);
@@ -762,7 +777,7 @@ final class TouchControls extends View {
     /** A finger came down at (px, py): BOOST opens or closes the row, a booster in it is turned on or off. */
     private boolean boostTap(float px, float py) {
         if (boostOpen) {
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < boostRects.length; i++) {
                 RectF r = boostRects[i];
                 if (r.contains(px, py)) {
                     GameActivity.commandFromPanel(BOOST_CMDS[i]);

@@ -2138,3 +2138,14 @@ The swirl stayed black. Three things, all needed:
 - Scripts that compare the player's facing (FF7Recomp #154: an exact number a stick rarely hits): searched all 1,395 scripts in p0data7.bin
   (0x78 250 3 with a comparison). All are ranges but one: Cleyra's entrance (EVT_CLEYRA1_ENT_2) runs a block unless the facing is
   exactly 36, so a stick never misses it. Nothing to change.
+
+## 1.0.72: auto escape, EXP for everyone, enemy HP over the game (FF7Recomp #166 and #171, FF8Recomp #40)
+- Core/AutoEscape.cs. Auto escape (command 9, "esc" in the snapshot, off at each start) sets BattleHUD._isTryingToRun, Memoria's own run
+  button, in PHASE_NORMAL while BTL_SCENE.Info.Runaway; without an escape nothing is set, so no "Can't escape". The odds stay the game's:
+  each second 200 / average enemy level * average party level / 16 percent, and someone must be able to move.
+- EXP for everyone (FF9_BENCH_EXP): once per results screen (a new BattleResultUI.expValue object) after a win, defaultExp goes to each player
+  with info.party set who is not in party.member and passes IsEnable; levels by ff9play.FF9Play_GrowLevel.
+- BattleHud: hp_over_game shows the enemies' part in every battle, below the touch buttons it would cover (TouchControls.clearFrom).
+- BoostLayout takes the count: five in a row, else three or two to a row.
+- Thor: Mistodons, no escape in the first 20 s or so (the odds), left after 8 s in the second; battle 336 (no escape): no run, no message; a win
+  gave Vivi, Dagger, Quina and Eiko 464 each (Eiko level 1 -> 6), an escape nothing; DS view, Extras and the touch row show five.

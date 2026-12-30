@@ -23,7 +23,7 @@ public static class Companion {
     [DllImport("__Internal")] static extern int ff9_companion_take();
 
     // the panels' buttons (CompanionView): boosters as the game's own booster menu sets them
-    const int CMD_SPEED = 1, CMD_LOAD = 3, CMD_BATTLES = 4, CMD_BPLUS = 5, CMD_DMG = 6, CMD_SAVE_NOW = 7, CMD_TITLE = 8;
+    const int CMD_SPEED = 1, CMD_LOAD = 3, CMD_BATTLES = 4, CMD_BPLUS = 5, CMD_DMG = 6, CMD_SAVE_NOW = 7, CMD_TITLE = 8, CMD_ESCAPE = 9;
     // command -> BoosterType (BattleAssistance 0, HighSpeedMode 1, Attack9999 3, NoRandomEncounter 4)
     static readonly int[] BoosterOf = { -1, 1, -1, -1, 4, 0, 3 };
 
@@ -36,6 +36,7 @@ public static class Companion {
                 if (cmd >= 10000) { BattleTap(cmd / 10000, cmd % 10000); continue; }
                 if (cmd == CMD_LOAD) { TestLoad.LoadFromPanel(); continue; }
                 if (cmd == CMD_SAVE_NOW) { SaveNow(); continue; }
+                if (cmd == CMD_ESCAPE) { AutoEscape.Toggle(); continue; }
                 if (cmd == CMD_TITLE) { TestLoad.TitleFromApp(); continue; }
                 if (cmd == CMD_SPEED && speedSteps != 0) { StepSpeed(); continue; }
                 if (cmd < 0 || cmd >= BoosterOf.Length || BoosterOf[cmd] < 0) continue;
@@ -1138,7 +1139,7 @@ public static class Companion {
                 Clock.SpeedMul = 1;   // the booster turned on elsewhere (its menu, a hotkey) wins over the 1.5x clock
             b.Append(",\"speedx\":\"").Append(SpeedNow().ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)).Append('"');
             if (Get(settings, "IsBoosterButtonActive") is bool[] act2 && act2.Length > 4)
-                b.Append($",\"speed\":{(act2[1] || Clock.SpeedMul > 1 ? 1 : 0)},\"noenc\":{(act2[4] ? 1 : 0)},\"bplus\":{(act2[0] ? 1 : 0)},\"dmg\":{(act2[3] ? 1 : 0)}");
+                b.Append($",\"speed\":{(act2[1] || Clock.SpeedMul > 1 ? 1 : 0)},\"noenc\":{(act2[4] ? 1 : 0)},\"bplus\":{(act2[0] ? 1 : 0)},\"dmg\":{(act2[3] ? 1 : 0)},\"esc\":{(AutoEscape.On ? 1 : 0)}");
             double t = Convert.ToDouble(Get(settings, "time")) + (Clock.Now - Convert.ToDouble(Get(settings, "StartGameTime")));
             b.Append(",\"time\":").Append((long)Math.Max(0, t));
         } catch { }

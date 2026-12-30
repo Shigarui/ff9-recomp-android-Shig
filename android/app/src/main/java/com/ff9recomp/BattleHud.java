@@ -22,6 +22,8 @@ import java.util.Map;
  * FF7Recomp 2.0.20): the enemies' names and HP bars in the top-left corner, the party's names, HP
  * and ATB in the bottom-right corner, drawn straight over the battle with no windows. Whoever the
  * game's target hand is on is drawn gold with a ▸ (a whole side when the action hits all of it).
+ * With Settings > Game rules > Enemy HP over the game (FF8Recomp's #40) the enemies' part shows in every battle,
+ * with the HP itself; the party is then in the game's own windows.
  * The state is the companion snapshot (Core/Companion.cs). Never touchable: the game keeps all input.
  */
 final class BattleHud extends View {
@@ -32,6 +34,9 @@ final class BattleHud extends View {
     private final RectF r = new RectF();
     private JSONObject state = new JSONObject();
     private String last = "";
+    private final boolean enemiesAlways;
+    private boolean enemiesOnly;           // shown for that setting alone
+    TouchControls touch;                   // the enemies keep clear of its buttons
     private boolean shown, fontTried;
     private long fontChecked;
 
@@ -46,7 +51,8 @@ final class BattleHud extends View {
                 try { state = new JSONObject(s); } catch (Exception e) { state = new JSONObject(); }
             }
             battle = "battle".equals(state.optString("mode"));
-            boolean on = battle && CompanionView.battleMenuActive();
+            boolean menu = CompanionView.battleMenuActive(), on = battle && (menu || enemiesAlways);
+            enemiesOnly = !menu;
             if (on || shown) invalidate();
             shown = on;
             if (on) loadFont();
@@ -54,8 +60,9 @@ final class BattleHud extends View {
         }
     };
 
-    BattleHud(Context c) {
+    BattleHud(Context c, boolean enemiesAlways) {
         super(c);
+        this.enemiesAlways = enemiesAlways;
         setFocusable(false);
         setClickable(false);
         setWillNotDraw(false);
@@ -137,6 +144,10 @@ final class BattleHud extends View {
             if (e != null && e.optLong("hp") > 0) alive++;
         }
         float colW = 330 * s, gapX = 34 * s, rowH = 64 * s, x0 = 28 * s, y0 = 58 * s;
+        if (touch != null && touch.isShown()) {
+            int cols = alive > 3 ? 2 : 1, rows = (alive + cols - 1) / cols;
+            y0 = touch.clearFrom(x0, x0 + cols * colW + (cols - 1) * gapX, y0, rows * rowH, H * 0.75f);
+        }
         int k = 0;
         for (int i = 0; en != null && i < en.length(); i++) {
             JSONObject e = en.optJSONObject(i);
@@ -145,11 +156,19 @@ final class BattleHud extends View {
             float x = x0 + col * (colW + gapX), y = y0 + row * rowH;
             boolean lit = tgt && (allFoes || (handOnFoe && handBi == e.optInt("bi", -2)));
             String nm = labels.get(e.optInt("bi", -1));
-            label(c, (lit ? "▸ " : "") + nm, x, y + 30 * s, 32 * s, colW, lit ? GOLD : WHITE, Paint.Align.LEFT);
             double f = (double) e.optLong("hp") / Math.max(1, e.optLong("mhp"));
+            if (enemiesOnly) {
+                String hp = String.valueOf(e.optLong("hp"));
+                text.setTextSize(30 * s);
+                float hw = Math.min(colW * 0.42f, text.measureText(hp));
+                label(c, (lit ? "▸ " : "") + nm, x, y + 30 * s, 32 * s, colW - hw - 12 * s, lit ? GOLD : WHITE, Paint.Align.LEFT);
+                label(c, hp, x + colW, y + 30 * s, 30 * s, colW * 0.42f, f <= 0.25 ? LOW : WHITE, Paint.Align.RIGHT);
+            } else label(c, (lit ? "▸ " : "") + nm, x, y + 30 * s, 32 * s, colW, lit ? GOLD : WHITE, Paint.Align.LEFT);
             bar(c, x, y + 42 * s, colW, 7 * s, f, hpColor(f), s);
             k++;
         }
+
+        if (enemiesOnly) return;
 
         // the party, bottom right: name and HP, an HP bar, a thin ATB line
         JSONArray party = state.optJSONArray("party");

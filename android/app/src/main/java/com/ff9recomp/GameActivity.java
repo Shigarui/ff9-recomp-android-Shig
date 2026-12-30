@@ -71,7 +71,8 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
         });
         root.addView(v);
         // the battle's HP over the game while the touch battle menu has the game's windows (BattleHud)
-        root.addView(new BattleHud(this), new android.widget.FrameLayout.LayoutParams(-1, -1));
+        BattleHud hud = new BattleHud(this, prefs.getBoolean("hp_over_game", false));
+        root.addView(hud, new android.widget.FrameLayout.LayoutParams(-1, -1));
         // Settings > Portrait (GitHub issues 2 and 8): the game on top, the panels and pad under it
         portrait = prefs.getBoolean("portrait", false);
         // Settings > Side by side (FF7Recomp's 1.1.35/1.1.36): on a window wider than tall the game
@@ -108,6 +109,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
         Haptics.setStrength(prefs.getInt("touch_haptic_strength", Haptics.MEDIUM));   // GitHub #88
         if (touchMode != 2) {
             touch = new TouchControls(this, (tb, tl, tr, tlx, tly, trx, try_) -> { touchButtons = tb; touchLt = tl; touchRt = tr; touchLx = tlx; touchLy = tly; touchRx = trx; touchRy = try_; send(); });
+            hud.touch = touch;
             touch.setExtra(prefs.getBoolean("touch_extra", false));   // right stick, L3, R3 (as FF7Recomp's GitHub #62)
             touch.setLeftMode(TouchControls.leftMode(prefs));   // GitHub #44, FF7Recomp's #95
             touch.setFloating(prefs.getBoolean("touch_float", false),     // floating sticks (FF7Recomp's #95)
@@ -1101,6 +1103,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
                 Os.setenv("FF9_SATURATION", String.valueOf(Settings.saturation(this)), true);   // GitHub #113
                 Os.setenv("FF9_BATTLE_CAMERA", Settings.get(this, Settings.find("battle_camera")) != 0 ? "1" : "0", true);   // Core/BattleCamera.cs
                 Os.setenv("FF9_BPLUS_REVIVE", Settings.get(this, Settings.find("bplus_revive")) != 0 ? "1" : "0", true);   // Core/BattlePlus.cs
+                Os.setenv("FF9_BENCH_EXP", Settings.get(this, Settings.find("bench_exp")) != 0 ? "1" : "0", true);   // Core/AutoEscape.cs
                 {   // Settings > RetroArch shaders: the preset and its changed parameters (src/host/slang.c)
                     String sp = SlangShaders.ENABLED ? getSharedPreferences("launcher", MODE_PRIVATE).getString("slang_preset", "") : "";
                     SlangShaders.write(gi.files, sp, SlangShaders.decode(getSharedPreferences("launcher", MODE_PRIVATE).getString("slang_params:" + sp, "")));

@@ -888,7 +888,7 @@ public class LauncherActivity extends Activity {
         { "Speed and frame rate", "How fast and how smoothly the game runs.",
             "fps", "@framegen", "speed", "speed_steps", "speed_only" },
         { "Game rules", "The game's boosters, battles and dialog, and Memoria's own settings.",
-            "boosters", "bplus_revive", "turbo_dialog", "battle_camera", "rumble", "@memoria", "@memoria_ini" },
+            "boosters", "bplus_revive", "bench_exp", "hp_over_game", "turbo_dialog", "battle_camera", "rumble", "@memoria", "@memoria_ini" },
         { "Second screen", "The lower screen of a two-screen device, or the space beside or below the game on one screen.",
             "bottom_screen", "second_style", "@layout", "ds_view_below", "panel_button", "bottom_buttons", "battle_ui", "battle_full",
             "panel_dim", "missables", "swap_screens", "guide_button", "@guide" },

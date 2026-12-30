@@ -61,7 +61,7 @@ and I would rather you know before you install it.
   devices with no controller, with a layout you can arrange, buttons you can hide, and a BOOST button
   for the boosters.
 - The game's boosters (High Speed with a choice of speed, Battle Assistance, No Encounters,
-  9999 damage) and fast dialogue.
+  9999 damage), auto escape, EXP for members outside the party, and fast dialogue.
 - A CRT filter (**Settings** → **Display**): scanlines and a phosphor mask.
 - On the AYN Thor's bottom screen, in FF9's grey window style:
   - the party with portraits, HP/MP, ATB and Trance;

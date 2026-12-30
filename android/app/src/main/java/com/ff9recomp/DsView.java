@@ -1293,12 +1293,14 @@ final class DsView {
         if (v.guideOn) button(cx += step, 632, cw, 96, PanelText.t("Guide"), "General_mbook_01", false, false, CompanionView.H_BOOK, 0);
         button(cx + step, 632, cw, 96, PanelText.t("Leave"), null, false, false, CompanionView.H_CMD, CompanionView.CMD_LEAVE);
         rule(752);
-        String[] tools = { "Save state", "Load state", "Speed", "No battles", "Battle assist", "9999 damage" };
-        int[] cmds = { CompanionView.CMD_SAVE, CompanionView.CMD_LOAD, CompanionView.CMD_SPEED, CompanionView.CMD_BATTLES, CompanionView.CMD_BPLUS, CompanionView.CMD_DMG };
-        for (int i = 0; i < (v.speedOnly ? 3 : 6); i++) {
+        String[] tools = { "Save state", "Load state", "Speed", "No battles", "Battle assist", "9999 damage", "Auto escape" };
+        int[] cmds = { CompanionView.CMD_SAVE, CompanionView.CMD_LOAD, CompanionView.CMD_SPEED, CompanionView.CMD_BATTLES, CompanionView.CMD_BPLUS, CompanionView.CMD_DMG, CompanionView.CMD_ESCAPE };
+        for (int i = 0; i < (v.speedOnly ? 3 : tools.length); i++) {
             boolean on = v.isOn(cmds[i]);
             String t = i == 2 && on ? PanelText.speed(v.speedText()) : PanelText.t(tools[i]);
-            button(48 + (i % 3) * 387, 774 + (i / 3) * 138, 372, 124, t, null, true, on, CompanionView.H_CMD, cmds[i]);
+            // three above, the four that change battles below
+            if (i < 3) button(48 + i * 387, 774, 372, 124, t, null, true, on, CompanionView.H_CMD, cmds[i]);
+            else button(48 + (i - 3) * 290, 912, 276, 124, t, null, true, on, CompanionView.H_CMD, cmds[i]);
         }
     }
 }

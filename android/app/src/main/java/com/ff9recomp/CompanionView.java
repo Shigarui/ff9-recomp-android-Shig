@@ -58,7 +58,7 @@ public class CompanionView extends View {
             { 0xFF2A2A40, 0xFFC8C8E0, 0xFF6A6A90 }, { 0xFF2A3A20, 0xFFC8E0A8, 0xFF7A9A5A } };
 
     // the deck's commands (Core/Companion.cs; Save and Load go through the app's save states)
-    static final int CMD_SPEED = 1, CMD_SAVE = 2, CMD_LOAD = 3, CMD_BATTLES = 4, CMD_BPLUS = 5, CMD_DMG = 6, CMD_MENU = 100, CMD_LEAVE = 101;
+    static final int CMD_SPEED = 1, CMD_SAVE = 2, CMD_LOAD = 3, CMD_BATTLES = 4, CMD_BPLUS = 5, CMD_DMG = 6, CMD_ESCAPE = 9, CMD_MENU = 100, CMD_LEAVE = 101;
 
     private static final int TAB_AUTO = 0, TAB_ABIL = 1, TAB_MAP = 2, TAB_ITEMS = 3, TAB_KEYS = 4, TAB_EXTRA = 5;
     private static final String[] TAB_NAMES = { "Auto", "Abilities", "Map", "Items", "Key items", "Extras" };
@@ -1342,6 +1342,7 @@ public class CompanionView extends View {
             case CMD_BATTLES: return state.optInt("noenc") == 1;
             case CMD_BPLUS: return state.optInt("bplus") == 1;
             case CMD_DMG: return state.optInt("dmg") == 1;
+            case CMD_ESCAPE: return state.optInt("esc") == 1;
         }
         return false;
     }
@@ -1683,10 +1684,10 @@ public class CompanionView extends View {
                 banner.right - 18 * u, banner.centerY() + 10 * u, 28 * u, GOLD, Paint.Align.RIGHT);
         y = banner.bottom + 14 * u;
 
-        // the four boosters
-        String[] names = { "High speed", "No battles", "Battle assist", "9999 damage" };
-        int[] cmds = { CMD_SPEED, CMD_BATTLES, CMD_BPLUS, CMD_DMG };
-        int nb = speedOnly ? 1 : 4;     // Speed only: just High speed
+        // the four boosters and Auto escape
+        String[] names = { "High speed", "No battles", "Battle assist", "9999 damage", "Auto escape" };
+        int[] cmds = { CMD_SPEED, CMD_BATTLES, CMD_BPLUS, CMD_DMG, CMD_ESCAPE };
+        int nb = speedOnly ? 1 : names.length;     // Speed only: just High speed
         int bcols = narrow() || nb == 1 ? 1 : 2;
         float bw = (in.width() - 12 * u * (bcols - 1)) / bcols, bh = 70 * u;
         for (int i = 0; i < nb; i++) {
@@ -2595,6 +2596,7 @@ public class CompanionView extends View {
             case CMD_BATTLES: note(isOn(cmd) ? "Random battles on" : "No random battles"); break;
             case CMD_BPLUS: note(isOn(cmd) ? "Battle assistance off" : "Battle assistance on"); break;
             case CMD_DMG: note(isOn(cmd) ? "9999 damage off" : "9999 damage on"); break;
+            case CMD_ESCAPE: note(isOn(cmd) ? "Auto escape off" : "The party runs when it can"); break;
         }
         GameActivity.commandFromPanel(cmd);
     }
